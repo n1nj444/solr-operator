@@ -221,6 +221,19 @@ _Note that the Helm chart version does not contain a `v` prefix, which the downl
 
 == Upgrade Warnings and Notes
 
+=== v0.11.0
+
+* *The `setup-zk` initContainer now waits for ZooKeeper, and fails instead of starting Solr without authentication*
++
+When the operator bootstraps `security.json`, the `setup-zk` initContainer could not tell a missing `/security.json` from an unreachable ZooKeeper, as `solr zk cp` exits with 1 in both cases.
+It then went on as if the file was missing, and hid the error of the upload, so Solr could start without authentication, or a customized `security.json` could be replaced with the bootstrap one.
+The initContainer now waits for ZooKeeper, and exits with an error if ZooKeeper is still not reachable after 15 attempts, 2 seconds apart, or if `security.json` cannot be read or written.
+Kubernetes then restarts the initContainer, so the pod stays in `Init:Error` or `Init:CrashLoopBackOff` until ZooKeeper is reachable, instead of starting Solr without authentication.
++
+This changes the pod template of every SolrCloud whose `security.json` is bootstrapped by the operator, so upgrading the operator restarts their pods.
+This is a managed rolling restart, like any other.
+SolrClouds that provide their own `security.json` through `solrSecurity.bootstrapSecurityJson` are affected the same way.
+
 === v0.10.0
 
 * *Solr 10 support, and Solr image tags must start with the Solr version*
